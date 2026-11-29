@@ -19,6 +19,12 @@
 #define WL2866D_AVDD_BASE_UV 1200000
 #define WL2866D_AVDD_STEP_UV 12500
 #define WL2866D_AVDD_MAX_UV 4300000
+#define WL2866D_DVDD_NUM_VOLTAGES \
+	((WL2866D_DVDD_MAX_UV - WL2866D_DVDD_BASE_UV) / \
+	 WL2866D_DVDD_STEP_UV + 1)
+#define WL2866D_AVDD_NUM_VOLTAGES \
+	((WL2866D_AVDD_MAX_UV - WL2866D_AVDD_BASE_UV) / \
+	 WL2866D_AVDD_STEP_UV + 1)
 
 static const char * const wl2866d_channel_names[] = {
 	"wl2866d-dvdd1",
@@ -85,6 +91,27 @@ static int wl2866d_get_voltage(struct regulator_dev *rdev)
 	return WL2866D_AVDD_BASE_UV + code * WL2866D_AVDD_STEP_UV;
 }
 
+static int wl2866d_list_voltage(struct regulator_dev *rdev, unsigned int selector)
+{
+	struct wl2866d_ldo *ldo = rdev_get_drvdata(rdev);
+	unsigned int base, step, max_code;
+
+	if (ldo->dvdd) {
+		base = WL2866D_DVDD_BASE_UV;
+		step = WL2866D_DVDD_STEP_UV;
+		max_code = WL2866D_DVDD_NUM_VOLTAGES - 1;
+	} else {
+		base = WL2866D_AVDD_BASE_UV;
+		step = WL2866D_AVDD_STEP_UV;
+		max_code = WL2866D_AVDD_NUM_VOLTAGES - 1;
+	}
+
+	if (selector > max_code)
+		return -EINVAL;
+
+	return base + selector * step;
+}
+
 static int wl2866d_set_voltage(struct regulator_dev *rdev, int min_uv, int max_uv,
 			       unsigned int *selector)
 {
@@ -111,6 +138,7 @@ static int wl2866d_set_voltage(struct regulator_dev *rdev, int min_uv, int max_u
 }
 
 static const struct regulator_ops wl2866d_ops = {
+	.list_voltage = wl2866d_list_voltage,
 	.enable = wl2866d_enable, .disable = wl2866d_disable,
 	.is_enabled = wl2866d_is_enabled, .get_voltage = wl2866d_get_voltage,
 	.set_voltage = wl2866d_set_voltage,
@@ -207,9 +235,9 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	ldo->desc.type = REGULATOR_VOLTAGE;
 	ldo->desc.owner = THIS_MODULE;
 	ldo->desc.ops = &wl2866d_ops;
-	/* Continuous voltage control: no discrete selector/list is exposed. */
-	ldo->desc.n_voltages = 0;
-	ldo->desc.continuous_voltage_range = true;
+	/* The chip exposes a discrete linear VSET code range per channel. */
+	ldo->desc.n_voltages = ldo->dvdd ? WL2866D_DVDD_NUM_VOLTAGES :
+		WL2866D_AVDD_NUM_VOLTAGES;
 
 	cfg.dev = chip->dev;
 	cfg.driver_data = ldo;
