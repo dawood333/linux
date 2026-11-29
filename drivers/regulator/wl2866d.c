@@ -209,6 +209,7 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	ldo->desc.ops = &wl2866d_ops;
 	/* Continuous voltage control: no discrete selector/list is exposed. */
 	ldo->desc.n_voltages = 0;
+	ldo->desc.continuous_voltage_range = true;
 
 	cfg.dev = chip->dev;
 	cfg.driver_data = ldo;
