@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Ares MT6893 WL2866D1/WL2866D2 board fragment.
+ *
+ * Include from an Ares board DTS only. Pin numbers and mux functions are
+ * cross-checked against the Ares vendor GPIO IDs and the target MT6893 pin
+ * descriptor; electrical bias/drive values are intentionally not guessed.
+ */
+#include <dt-bindings/pinctrl/mt65xx.h>
+
+#define ARES_PINMUX_GPIO139_SCL4 (MTK_PIN_NO(139) | 1)
+#define ARES_PINMUX_GPIO140_SDA4 (MTK_PIN_NO(140) | 1)
+#define ARES_PINMUX_GPIO124_SCL7 (MTK_PIN_NO(124) | 1)
+#define ARES_PINMUX_GPIO125_SDA7 (MTK_PIN_NO(125) | 1)
+
+&pio {
+	ares_i2c4_pins: i2c4-pins {
+		pins {
+			pinmux = <ARES_PINMUX_GPIO139_SCL4>,
+				  <ARES_PINMUX_GPIO140_SDA4>;
+		};
+	};
+
+	ares_i2c7_pins: i2c7-pins {
+		pins {
+			pinmux = <ARES_PINMUX_GPIO124_SCL7>,
+				  <ARES_PINMUX_GPIO125_SDA7>;
+		};
+	};
+};
+
+&i2c4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&ares_i2c4_pins>;
+
+	ares_wl2866d1: wl2866d1@28 {
+		compatible = "willsemi,wl2866d1";
+		reg = <0x28>;
+
+		ares_wl2866d1_dvdd1: dvdd1 {
+			offset = /bits/ 16 <0>;
+			regulator-name = "wl2866d-dvdd1";
+			regulator-min-microvolt = <600000>;
+			regulator-max-microvolt = <1800000>;
+			init-voltage = <1050000>;
+		};
+
+		ares_wl2866d1_dvdd2: dvdd2 {
+			offset = /bits/ 16 <1>;
+			regulator-name = "wl2866d-dvdd2";
+			regulator-min-microvolt = <600000>;
+			regulator-max-microvolt = <1800000>;
+			init-voltage = <1260000>;
+		};
+
+		ares_wl2866d1_avdd1: avdd1 {
+			offset = /bits/ 16 <2>;
+			regulator-name = "wl2866d-avdd1";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <4300000>;
+			init-voltage = <2800000>;
+		};
+
+		ares_wl2866d1_avdd2: avdd2 {
+			offset = /bits/ 16 <3>;
+			regulator-name = "wl2866d-avdd2";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <4300000>;
+			init-voltage = <2800000>;
+		};
+	};
+};
+
+&i2c7 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&ares_i2c7_pins>;
+
+	ares_wl2866d2: wl2866d2@28 {
+		compatible = "willsemi,wl2866d2";
+		reg = <0x28>;
+
+		ares_wl2866d2_dvdd1: dvdd1 {
+			offset = /bits/ 16 <0>;
+			regulator-name = "wl2866d-dvdd1";
+			regulator-min-microvolt = <600000>;
+			regulator-max-microvolt = <1800000>;
+			init-voltage = <1050000>;
+		};
+
+		ares_wl2866d2_dvdd2: dvdd2 {
+			offset = /bits/ 16 <1>;
+			regulator-name = "wl2866d-dvdd2";
+			regulator-min-microvolt = <600000>;
+			regulator-max-microvolt = <1800000>;
+			init-voltage = <1200000>;
+		};
+
+		ares_wl2866d2_avdd1: avdd1 {
+			offset = /bits/ 16 <2>;
+			regulator-name = "wl2866d-avdd1";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <4300000>;
+			init-voltage = <2800000>;
+		};
+
+		ares_wl2866d2_avdd2: avdd2 {
+			offset = /bits/ 16 <3>;
+			regulator-name = "wl2866d-avdd2";
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <4300000>;
+			init-voltage = <2700000>;
+		};
+	};
+};
