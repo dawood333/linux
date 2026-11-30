@@ -165,7 +165,7 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	struct wl2866d_ldo *ldo;
 	struct regulator_config cfg = {};
 	const char *name;
-	bool has_min, has_max;
+	bool has_min, has_max, has_init_voltage;
 	u32 offset, min_uv, max_uv;
 	int ret;
 
@@ -194,8 +194,8 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	ldo->chip = chip;
 	ldo->offset = offset;
 	ldo->dvdd = offset < 2;
-	ldo->init_uv = ldo->dvdd ? 1200000 : 2800000;
-	if (of_find_property(node, "init-voltage", NULL)) {
+	has_init_voltage = !!of_find_property(node, "init-voltage", NULL);
+	if (has_init_voltage) {
 		ret = of_property_read_u32(node, "init-voltage", &ldo->init_uv);
 		if (ret)
 			return dev_err_probe(chip->dev, ret,
@@ -219,14 +219,17 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	if (has_min && has_max && min_uv > max_uv)
 		return dev_err_probe(chip->dev, -EINVAL,
 				    "inverted voltage constraints for %s\n", name);
-	if ((has_min && ldo->init_uv < min_uv) ||
-	    (has_max && ldo->init_uv > max_uv))
+	if (has_init_voltage && ((has_min && ldo->init_uv < min_uv) ||
+				 (has_max && ldo->init_uv > max_uv)))
 		return dev_err_probe(chip->dev, -EINVAL,
 				    "initial voltage violates DT constraints for %s\n", name);
 
-	ret = wl2866d_program_init_voltage(ldo);
-	if (ret)
-		return ret;
+	/* Leave the programmed rail untouched unless DT explicitly requests it. */
+	if (has_init_voltage) {
+		ret = wl2866d_program_init_voltage(ldo);
+		if (ret)
+			return ret;
+	}
 
 	ldo->desc.name = name;
 	/* Child node names repeat; use the full path for DT constraints. */
