@@ -337,13 +337,6 @@ static int wl2866d_probe(struct i2c_client *client)
 	if (ret)
 		return dev_err_probe(chip->dev, ret, "chip revision read failed\n");
 	dev_info(chip->dev, "chip revision register 0x00 read: 0x%02x\n", pid);
-	/* Enable discharge on all four outputs, preserving undocumented bits. */
-	ret = regmap_update_bits(chip->map, WL2866D_DISCHARGE_REG,
-			  WL2866D_DISCHARGE_ENABLE_MASK,
-			  WL2866D_DISCHARGE_ENABLE_MASK);
-	if (ret)
-		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
-
 	/*
 	 * Preflight every channel before changing discharge or VSET registers.
 	 * The four outputs must be described exactly once in the board DT.
@@ -362,27 +355,34 @@ static int wl2866d_probe(struct i2c_client *client)
 				if (ret) {
 					of_node_put(node);
 					return dev_err_probe(chip->dev, ret,
-							     "invalid regulator offset\\n");
+							     "invalid regulator offset\n");
 				}
 				offset = offset16;
 			}
 			if (offset > 3 || (seen & BIT(offset))) {
 				of_node_put(node);
 				return dev_err_probe(chip->dev, -EINVAL,
-						     "duplicate or invalid regulator channel\\n");
+						     "duplicate or invalid regulator channel\n");
 			}
 			ret = wl2866d_validate_child(node);
 			if (ret) {
 				of_node_put(node);
 				return dev_err_probe(chip->dev, ret,
-						     "invalid regulator child description\\n");
+						     "invalid regulator child description\n");
 			}
 			seen |= BIT(offset);
 		}
 		if (seen != GENMASK(3, 0))
 			return dev_err_probe(chip->dev, -EINVAL,
-					     "DT must describe all four regulator channels\\n");
+					     "DT must describe all four regulator channels\n");
 	}
+
+	/* Apply hardware configuration only after the complete DT preflight. */
+	ret = regmap_update_bits(chip->map, WL2866D_DISCHARGE_REG,
+			  WL2866D_DISCHARGE_ENABLE_MASK,
+			  WL2866D_DISCHARGE_ENABLE_MASK);
+	if (ret)
+		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
 
 	for_each_available_child_of_node(client->dev.of_node, node) {
 		ret = wl2866d_add_ldo(chip, node);
