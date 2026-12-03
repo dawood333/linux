@@ -160,6 +160,76 @@ static int wl2866d_program_init_voltage(struct wl2866d_ldo *ldo)
 	return regmap_write(ldo->chip->map, WL2866D_VSET_BASE + ldo->offset, code);
 }
 
+/*
+ * Validate the complete static channel description before touching hardware.
+ * Registration can still fail at runtime, but malformed DT must not leave
+ * earlier rails programmed or the discharge configuration changed.
+ */
+static int wl2866d_validate_child(struct device_node *node)
+{
+	const char *name;
+	bool has_min, has_max, has_init_voltage;
+	u32 offset, min_uv = 0, max_uv = 0, init_uv;
+	u32 base, step, max_uv_supported;
+	u16 offset16;
+	int ret;
+
+	ret = of_property_read_u32(node, "offset", &offset);
+	if (ret) {
+		ret = of_property_read_u16(node, "offset", &offset16);
+		if (ret)
+			return ret;
+		offset = offset16;
+	}
+	if (offset > 3)
+		return -EINVAL;
+
+	ret = of_property_read_string(node, "regulator-name", &name);
+	if (ret)
+		return ret;
+	if (strcmp(name, wl2866d_channel_names[offset]))
+		return -EINVAL;
+
+	base = offset < 2 ? WL2866D_DVDD_BASE_UV : WL2866D_AVDD_BASE_UV;
+	step = offset < 2 ? WL2866D_DVDD_STEP_UV : WL2866D_AVDD_STEP_UV;
+	max_uv_supported = offset < 2 ? WL2866D_DVDD_MAX_UV :
+		WL2866D_AVDD_MAX_UV;
+
+	has_min = !!of_find_property(node, "regulator-min-microvolt", NULL);
+	has_max = !!of_find_property(node, "regulator-max-microvolt", NULL);
+	has_init_voltage = !!of_find_property(node, "init-voltage", NULL);
+
+	if (has_min) {
+		ret = of_property_read_u32(node, "regulator-min-microvolt",
+					   &min_uv);
+		if (ret)
+			return ret;
+	}
+	if (has_max) {
+		ret = of_property_read_u32(node, "regulator-max-microvolt",
+					   &max_uv);
+		if (ret)
+			return ret;
+	}
+	if (has_min && has_max && min_uv > max_uv)
+		return -EINVAL;
+
+	if (!has_init_voltage)
+		return 0;
+
+	ret = of_property_read_u32(node, "init-voltage", &init_uv);
+	if (ret)
+		return ret;
+	if (init_uv < base || init_uv > max_uv_supported ||
+	    (init_uv - base) % step)
+		return -EINVAL;
+	if ((has_min && init_uv < min_uv) ||
+	    (has_max && init_uv > max_uv))
+		return -EINVAL;
+
+	return 0;
+}
+
 static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 {
 	struct wl2866d_ldo *ldo;
@@ -273,6 +343,46 @@ static int wl2866d_probe(struct i2c_client *client)
 			  WL2866D_DISCHARGE_ENABLE_MASK);
 	if (ret)
 		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
+
+	/*
+	 * Preflight every channel before changing discharge or VSET registers.
+	 * The four outputs must be described exactly once in the board DT.
+	 */
+	{
+		unsigned int seen = 0;
+
+		for_each_available_child_of_node(client->dev.of_node, node) {
+			u32 offset;
+			u16 offset16;
+
+			ret = of_property_read_u32(node, "offset", &offset);
+			if (ret) {
+				ret = of_property_read_u16(node, "offset",
+							   &offset16);
+				if (ret) {
+					of_node_put(node);
+					return dev_err_probe(chip->dev, ret,
+							     "invalid regulator offset\\n");
+				}
+				offset = offset16;
+			}
+			if (offset > 3 || (seen & BIT(offset))) {
+				of_node_put(node);
+				return dev_err_probe(chip->dev, -EINVAL,
+						     "duplicate or invalid regulator channel\\n");
+			}
+			ret = wl2866d_validate_child(node);
+			if (ret) {
+				of_node_put(node);
+				return dev_err_probe(chip->dev, ret,
+						     "invalid regulator child description\\n");
+			}
+			seen |= BIT(offset);
+		}
+		if (seen != GENMASK(3, 0))
+			return dev_err_probe(chip->dev, -EINVAL,
+					     "DT must describe all four regulator channels\\n");
+	}
 
 	for_each_available_child_of_node(client->dev.of_node, node) {
 		ret = wl2866d_add_ldo(chip, node);
