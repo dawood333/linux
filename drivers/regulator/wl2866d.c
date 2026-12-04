@@ -318,12 +318,34 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	return PTR_ERR_OR_ZERO(devm_regulator_register(chip->dev, &ldo->desc, &cfg));
 }
 
+/*
+ * Restore the registers touched during probe if a later regulator
+ * registration fails. devm cleanup releases software resources only.
+ */
+static void wl2866d_restore_probe_state(struct wl2866d_chip *chip,
+				       const unsigned int saved[5])
+{
+	int i, ret;
+
+	for (i = 4; i >= 1; i--) {
+		ret = regmap_write(chip->map, WL2866D_VSET_BASE + i - 1,
+				   saved[i]);
+		if (ret)
+			dev_err(chip->dev, "failed to restore VSET%u: %d\n",
+				i - 1, ret);
+	}
+	ret = regmap_write(chip->map, WL2866D_DISCHARGE_REG, saved[0]);
+	if (ret)
+		dev_err(chip->dev, "failed to restore discharge register: %d\n",
+			ret);
+}
+
 static int wl2866d_probe(struct i2c_client *client)
 {
 	struct wl2866d_chip *chip;
 	struct device_node *node;
-	unsigned int pid;
-	int ret;
+	unsigned int pid, saved[5];
+	int ret, i;
 
 	chip = devm_kzalloc(&client->dev, sizeof(*chip), GFP_KERNEL);
 	if (!chip)
@@ -377,18 +399,35 @@ static int wl2866d_probe(struct i2c_client *client)
 					     "DT must describe all four regulator channels\n");
 	}
 
+	/*
+	 * Snapshot every register probe may change. If a later registration
+	 * fails, restore the original hardware state before devm unwinds.
+	 */
+	for (i = 0; i < ARRAY_SIZE(saved); i++) {
+		ret = regmap_read(chip->map,
+				  i ? WL2866D_VSET_BASE + i - 1 :
+				  WL2866D_DISCHARGE_REG, &saved[i]);
+		if (ret)
+			return dev_err_probe(chip->dev, ret,
+					     "failed to snapshot probe register %d\n", i);
+	}
+
 	/* Apply hardware configuration only after the complete DT preflight. */
 	ret = regmap_update_bits(chip->map, WL2866D_DISCHARGE_REG,
 			  WL2866D_DISCHARGE_ENABLE_MASK,
 			  WL2866D_DISCHARGE_ENABLE_MASK);
-	if (ret)
+	if (ret) {
+		wl2866d_restore_probe_state(chip, saved);
 		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
+	}
 
 	for_each_available_child_of_node(client->dev.of_node, node) {
 		ret = wl2866d_add_ldo(chip, node);
 		if (ret) {
 			of_node_put(node);
-			return dev_err_probe(chip->dev, ret, "regulator child registration failed\n");
+			wl2866d_restore_probe_state(chip, saved);
+			return dev_err_probe(chip->dev, ret,
+					     "regulator child registration failed; probe state restored\n");
 		}
 	}
 	i2c_set_clientdata(client, chip);
