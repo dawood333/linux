@@ -214,6 +214,27 @@ static int wl2866d_validate_child(struct device_node *node)
 	if (has_min && has_max && min_uv > max_uv)
 		return -EINVAL;
 
+	/*
+	 * Ensure the DT constraint interval contains at least one voltage
+	 * selector implemented by this channel. The endpoints need not
+	 * themselves be aligned to the hardware step.
+	 */
+	{
+		u32 lower = has_min ? min_uv : base;
+		u32 upper = has_max ? max_uv : max_uv_supported;
+		u32 selector, actual_uv;
+
+		lower = max(lower, base);
+		upper = min(upper, max_uv_supported);
+		if (lower > upper)
+			return -EINVAL;
+
+		selector = DIV_ROUND_UP(lower - base, step);
+		actual_uv = base + selector * step;
+		if (actual_uv > upper)
+			return -EINVAL;
+	}
+
 	if (!has_init_voltage)
 		return 0;
 
