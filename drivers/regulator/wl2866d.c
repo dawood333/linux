@@ -344,20 +344,27 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
  * registration fails. devm cleanup releases software resources only.
  */
 static void wl2866d_restore_probe_state(struct wl2866d_chip *chip,
-				       const unsigned int saved[5])
+				       const unsigned int saved[6])
 {
 	int i, ret;
 
+	/* Restore voltage settings before returning outputs to their old state. */
 	for (i = 4; i >= 1; i--) {
 		ret = regmap_write(chip->map, WL2866D_VSET_BASE + i - 1,
 				   saved[i]);
 		if (ret)
-			dev_err(chip->dev, "failed to restore VSET%u: %d\n",
+			dev_err(chip->dev, "failed to restore VSET%u: %d\\n",
 				i - 1, ret);
 	}
 	ret = regmap_write(chip->map, WL2866D_DISCHARGE_REG, saved[0]);
 	if (ret)
-		dev_err(chip->dev, "failed to restore discharge register: %d\n",
+		dev_err(chip->dev, "failed to restore discharge register: %d\\n",
+			ret);
+
+	/* Regulator-core boot-on/always-on constraints may change ENABLE_REG. */
+	ret = regmap_write(chip->map, WL2866D_ENABLE_REG, saved[5]);
+	if (ret)
+		dev_err(chip->dev, "failed to restore enable register: %d\\n",
 			ret);
 }
 
@@ -365,7 +372,7 @@ static int wl2866d_probe(struct i2c_client *client)
 {
 	struct wl2866d_chip *chip;
 	struct device_node *node;
-	unsigned int pid, saved[5];
+	unsigned int pid, saved[6];
 	int ret, i;
 
 	chip = devm_kzalloc(&client->dev, sizeof(*chip), GFP_KERNEL);
@@ -425,9 +432,11 @@ static int wl2866d_probe(struct i2c_client *client)
 	 * fails, restore the original hardware state before devm unwinds.
 	 */
 	for (i = 0; i < ARRAY_SIZE(saved); i++) {
-		ret = regmap_read(chip->map,
-				  i ? WL2866D_VSET_BASE + i - 1 :
-				  WL2866D_DISCHARGE_REG, &saved[i]);
+		unsigned int reg = i == 0 ? WL2866D_DISCHARGE_REG :
+			(i <= 4 ? WL2866D_VSET_BASE + i - 1 :
+			 WL2866D_ENABLE_REG);
+
+		ret = regmap_read(chip->map, reg, &saved[i]);
 		if (ret)
 			return dev_err_probe(chip->dev, ret,
 					     "failed to snapshot probe register %d\n", i);
