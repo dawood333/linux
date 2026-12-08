@@ -353,18 +353,18 @@ static void wl2866d_restore_probe_state(struct wl2866d_chip *chip,
 		ret = regmap_write(chip->map, WL2866D_VSET_BASE + i - 1,
 				   saved[i]);
 		if (ret)
-			dev_err(chip->dev, "failed to restore VSET%u: %d\\n",
+			dev_err(chip->dev, "failed to restore VSET%u: %d\n",
 				i - 1, ret);
 	}
 	ret = regmap_write(chip->map, WL2866D_DISCHARGE_REG, saved[0]);
 	if (ret)
-		dev_err(chip->dev, "failed to restore discharge register: %d\\n",
+		dev_err(chip->dev, "failed to restore discharge register: %d\n",
 			ret);
 
 	/* Regulator-core boot-on/always-on constraints may change ENABLE_REG. */
 	ret = regmap_write(chip->map, WL2866D_ENABLE_REG, saved[5]);
 	if (ret)
-		dev_err(chip->dev, "failed to restore enable register: %d\\n",
+		dev_err(chip->dev, "failed to restore enable register: %d\n",
 			ret);
 }
 
