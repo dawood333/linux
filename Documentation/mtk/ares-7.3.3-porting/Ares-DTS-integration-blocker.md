@@ -43,15 +43,37 @@ be mapped to the target tree first. In particular, do not replace the target
 SoC DTSI with the vendor common DTSI, and do not copy unrelated board nodes
 without tracing every referenced label, pin, regulator and controller.
 
+## First-pass dependency audit
+
+The Ares board DTSI is not self-contained: its two includes expand the
+reference input to 2,454 lines (`ares-mt6893.dtsi`,
+`xiaomi-mt6893-common.dtsi`, and `cust_mt6893_camera.dtsi`). A textual
+label/reference inventory across those three files found 13 external labels
+not defined by the target SoC DTSI or the target Chopin board DTS:
+
+- `mmc0_pins_default`, `mmc0_pins_uhs`
+- `mt6359regulator`
+- `nfc_clk_req_active`, `nfc_clk_req_suspend`
+- `wl2866d1_dvdd1`, `wl2866d1_dvdd2`,
+  `wl2866d1_avdd1`, `wl2866d1_avdd2`
+- `wl2866d2_dvdd1`, `wl2866d2_dvdd2`,
+  `wl2866d2_avdd1`, `wl2866d2_avdd2`
+
+This is a source-level inventory, not a DTC diagnostic: some WL2866D
+child labels are expected to be replaced by the target's Ares fragment,
+and the remaining labels may be supplied by additional target includes or
+need an explicit port. It is enough to show that simply adding the 818-line
+vendor DTSI or changing the root DTS include would be unsafe. Resolve each
+label deliberately before declaring a DTB target buildable.
+
 ## Safe next step
 
 Port the Ares root identity and board-specific blocks incrementally against
-the target `mt6893.dtsi`. First inventory all external labels and includes
-used by the pinned Ares DTSI, match them to definitions and APIs in the
-target tree, and split the result into independently reviewable groups:
-touch/display, power/regulators, I2C peripherals, storage/reserved memory,
-and camera. Add the Ares DTB Makefile entry only after the root DTS resolves
-all references and can be compiled.
+the target `mt6893.dtsi`. Resolve the dependency inventory and split the
+result into independently reviewable groups: touch/display, power/regulators,
+I2C peripherals, storage/reserved memory, and camera. Add the Ares DTB
+Makefile entry only after the root DTS resolves all references and can be
+compiled.
 
 The existing WL2866D fragment is an Ares-only adaptation. Keep it separate
 from the Chopin board file. Its I2C4/I2C7 pinmux and GPIO assignments must
