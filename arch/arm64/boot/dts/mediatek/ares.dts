@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Xiaomi Ares (MT6893) board-DTS integration scaffold.
+ *
+ * This is deliberately not registered as a DTB build target yet.  The
+ * complete Ares board description is still being ported: memory/reserved
+ * memory, PMIC/regulators, storage, display, touchscreen, charging, sensors
+ * and camera dependencies must be resolved before this file is buildable
+ * and safe to boot.
+ *
+ * Do not add Chopin board wiring here.  Keep all Ares-specific additions
+ * in this file or in separately reviewed Ares-only fragments.
+ */
+
+/dts-v1/;
+
+#include "mt6893.dtsi"
+#include "ares-wl2866d.dtsi"
+
+/ {
+	model = "ARES";
+	compatible = "mediatek,MT6893";
+};
