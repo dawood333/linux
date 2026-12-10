@@ -146,3 +146,27 @@ remain traceable to Ares evidence; do not infer any board wiring from Chopin.
 This is an integration blocker with an identified Ares source, not a claim
 that the target driver, full board DTS, or hardware wiring has been validated
 on the device.
+
+
+## Ares DT source integration update (2026-12-10)
+
+The Ares DT source is now based on the pinned MT6893 SoC description rather than the
+Chopin board DTSI. The branch contains the pinned Ares board fragment, MT6893 common
+fragment, camera fragment, and the matching MT6893 SoC source as a retained reference.
+The active `ares.dts` uses the MT6893 SoC source as its base and includes the Ares board
+fragment. The DTB Makefile now has an `ares.dtb` target and `-@` symbols enabled.
+
+Imported dependencies include the MT6360/MT6359P/MT6315 PMIC descriptions, battery
+properties/table, MMC pin configuration, and the required MT6885-family MT6893 platform
+binding headers used by this source tree.
+
+Two reference includes were deliberately disabled:
+- `cust_mt6893_touch.dtsi`: this is the generic Goodix I2C/SPI touch variant; the Ares
+  board fragment defines the Focaltech SPI6 wiring instead.
+- `k6893v1_64/cust.dtsi`: this file is not present in the pinned public source tree.
+
+A static label-reference scan across the Ares overlay, MT6893 base and imported PMIC/
+battery dependencies found no unresolved labels after comments were excluded. This is
+not a substitute for preprocessing, DTC compilation, kernel build, or device testing.
+The panel, Focaltech driver adaptation, charger drivers, and their kernel Kconfig/
+Makefile dependencies remain separate porting tasks. Do not treat the DTB as boot-tested.
