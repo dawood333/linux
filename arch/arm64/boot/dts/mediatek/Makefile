@@ -2,6 +2,9 @@
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt2712-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6755-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6893-xiaomi-chopin.dtb
+# Xiaomi Ares (MT6893) board DTB.
+dtb-$(CONFIG_ARCH_MEDIATEK) += ares.dtb
+DTC_FLAGS_ares += -@
 
 # Compile this board's DTB with symbols (-@), i.e. keep the __symbols__ node.
 #
