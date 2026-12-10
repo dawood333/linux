@@ -12,8 +12,8 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See http://www.gnu.org/licenses/gpl-2.0.html for more details.
  */
-/dts-v1/;
-/plugin/;
+/* /dts-v1/ supplied by the top-level board DTS. */
+/* Compiled as part of the complete Ares DTB, not as an overlay. */
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/spmi/spmi.h>
@@ -919,10 +919,7 @@ USB SWITCH GPIO end */
 	};
 };
 /* Audio End */
-
-
-
-#include "mediatek/cust_mt6893_touch.dtsi"
+/* Omitted: generic Goodix touch variant conflicts with Ares Focaltech SPI6 wiring. */
 /*GAMEKEY start*/
 &gamekey {
     status = "ok";
@@ -1007,6 +1004,5 @@ USB SWITCH GPIO end */
         
 };
 //NFC end 
-
-#include <k6893v1_64/cust.dtsi>
+/* Omitted: k6893v1_64/cust.dtsi is not present in the pinned source tree. */
 /*End of this file, DO NOT ADD ANYTHING HERE*/
