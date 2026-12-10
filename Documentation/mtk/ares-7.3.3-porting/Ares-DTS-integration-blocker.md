@@ -90,6 +90,33 @@ Pinned reference files:
 - [Driver Kconfig](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/Kconfig)
 - [Driver Makefile](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/Makefile)
 
+## Display and charging driver audit
+
+The pinned Ares DTSI identifies the panel as
+`k10_42_02_0a_dsc_cmd,lcm` on DSI0. The reference kernel has a dedicated
+`DRM_PANEL_K10_42_02_0A_DSC_CMD` driver
+(`panel-k10-42-02-0a-dsc-cmd.c`) and a corresponding Kconfig/Makefile entry.
+The target branch search found neither this compatible nor the panel config
+symbol. The Ares panel node also depends on Ares GPIO/reset/TE wiring and the
+WL2866D supply labels, so importing the panel driver alone is insufficient.
+
+The Ares DTSI also declares `ti,bq2597x-master`, `ti,bq2597x-slave`,
+`xm,xmusb350-charger`, and `xiaomi,cp-qc30`. The target branch search
+found no matching compatibles/drivers for these identifiers. The Ares
+reference supplies matching driver sources in its power-supply tree,
+including the Ares-specific BQ2597x and XMU SB350 paths. These are not safe
+to enable by DTS-only changes: their Kconfig dependencies, charger-class
+interfaces, PMIC/USB-PD coordination, interrupt GPIOs and power-supply
+consumers must be ported and checked together. Do not copy Chopin charger
+wiring merely because its SoC family is similar.
+
+Pinned reference:
+- [Ares panel driver](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/gpu/drm/panel/panel-k10-42-02-0a-dsc-cmd.c)
+- [Panel Kconfig](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/gpu/drm/panel/Kconfig)
+- [Ares XMU SB350 driver](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/power/supply/mediatek/charger_ares/xmusb350.c)
+- [Ares BQ2597x driver](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/power/supply/ti_ares/bq2597x_charger.c)
+- [Ares charge-pump driver](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/power/supply/ti_ares/cp_qc30.c)
+
 ## Safe next step
 
 Port the Ares root identity and board-specific blocks incrementally against
