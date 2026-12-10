@@ -66,14 +66,39 @@ need an explicit port. It is enough to show that simply adding the 818-line
 vendor DTSI or changing the root DTS include would be unsafe. Resolve each
 label deliberately before declaring a DTB target buildable.
 
+## Touchscreen driver audit
+
+The Ares DTS reference binds `focaltech,fts` on SPI6. The matching reference
+kernel driver is the vendor `drivers/input/touchscreen/focaltech_spi`
+implementation. Its config selects `FTS_CHIP_TYPE = _FT3658U`, enables the
+driver's pinctrl path, and uses custom power handling. Its Kconfig symbol is
+`CONFIG_TOUCHSCREEN_FOCALTECH`; its Makefile links multiple objects for the
+core, SPI transport, gesture, ESD, firmware upgrade and tests.
+
+The target branch has neither `drivers/input/touchscreen/focaltech_spi/`
+nor the `TOUCHSCREEN_FOCALTECH` Kconfig/Makefile integration. The reference
+driver core also includes `<drm/mi_disp_notifier.h>` when `CONFIG_DRM` is
+enabled, but that header is absent from the target tree. Therefore adding
+only the Ares SPI6 DT node would leave an unbound device, while copying the
+driver directory verbatim is not a safe port. The notifier/suspend integration
+must be adapted to APIs actually present in this target kernel, and the full
+driver's remaining source dependencies must be audited before enabling it.
+
+Pinned reference files:
+- [FocalTech SPI core](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/focaltech_core.c)
+- [SPI transport](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/focaltech_spi.c)
+- [Driver Kconfig](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/Kconfig)
+- [Driver Makefile](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/drivers/input/touchscreen/focaltech_spi/Makefile)
+
 ## Safe next step
 
 Port the Ares root identity and board-specific blocks incrementally against
 the target `mt6893.dtsi`. Resolve the dependency inventory and split the
 result into independently reviewable groups: touch/display, power/regulators,
-I2C peripherals, storage/reserved memory, and camera. Add the Ares DTB
-Makefile entry only after the root DTS resolves all references and can be
-compiled.
+I2C peripherals, storage/reserved memory, and camera. For touch, first adapt
+the FT3658U driver's notifier/power dependencies and establish a clean
+compile before adding its SPI6 board node. Add the Ares DTB Makefile entry
+only after the root DTS resolves all references and can be compiled.
 
 The existing WL2866D fragment is an Ares-only adaptation. Keep it separate
 from the Chopin board file. Its I2C4/I2C7 pinmux and GPIO assignments must
