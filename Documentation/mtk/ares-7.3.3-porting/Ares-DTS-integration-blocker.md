@@ -13,24 +13,49 @@ The target `arch/arm64/boot/dts/mediatek/Makefile` currently lists
 `mt6893-xiaomi-chopin.dtb` and has no Ares DTB entry. Therefore the WL2866D
 fragment is not yet part of a buildable Ares board target.
 
-The branch's own WL2866D notes cite `Tkpointz/android_kernel_aresin` as an
-Ares reference. The public repository describes itself as the kernel for
-POCO F3 GT / K40 GE (MTK D1200), so its identity is not sufficient evidence
-for Xiaomi Ares (MT6893) board wiring. Do not use that repository alone to
-justify Ares bus assignments, GPIOs, panel, power, or touchscreen wiring.
+The branch's original WL2866D notes cite `Tkpointz/android_kernel_aresin`.
+That repository identifies itself as POCO F3 GT / K40 GE (MTK D1200), so it
+is not, by itself, acceptable evidence for Xiaomi Ares (MT6893) wiring.
+
+## Independently identified Ares reference
+
+A suitable Ares-specific kernel reference has now been located:
+`xiaomi-mt6893-dev/kernel_xiaomi_mt6893`, pinned at commit
+`aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f`.
+
+- [Ares root DTS](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/arch/arm64/boot/dts/mediatek/ares.dts)
+  includes `mediatek/ares-mt6893.dtsi`, sets `model = "ARES"`, and sets
+  `compatible = "mediatek,MT6893"`.
+- [Ares board DTSI](https://github.com/xiaomi-mt6893-dev/kernel_xiaomi_mt6893/blob/aeb1327b1c73dfe71c4d0e184e5c1c419ee7291f/arch/arm64/boot/dts/mediatek/ares-mt6893.dtsi)
+  includes `mediatek/xiaomi-mt6893-common.dtsi` and
+  `mediatek/cust_mt6893_camera.dtsi`, then carries Ares-specific board
+  nodes. The reviewed source includes Focaltech SPI6 touchscreen wiring
+  (GPIO20 reset, GPIO21 interrupt), the touch supply arrangement, and
+  WL2866D1 on I2C4 / WL2866D2 on I2C7, both at 0x28.
+- The root DTS and board DTSI are distinct from Chopin's MT6891 board file.
+  The reference repository also contains separate `chopin-mt6891.dtsi`
+  and `ares-mt6893.dtsi` files.
+
+This establishes a real Ares/MT6893 source for the next porting stage. It
+does **not** make the 818-line vendor board DTSI directly drop-in compatible
+with this 7.3.3 target: its common/camera includes and referenced labels must
+be mapped to the target tree first. In particular, do not replace the target
+SoC DTSI with the vendor common DTSI, and do not copy unrelated board nodes
+without tracing every referenced label, pin, regulator and controller.
 
 ## Safe next step
 
-Before creating the board root or adding a DTB target, obtain and pin an
-Ares-specific reference revision whose device identity is independently
-established (Xiaomi Ares, MT6893; not Chopin/MT6891 and not a similarly named
-aresin device). Then compare its root DTS, included SoC DTSI, pinctrl groups,
-I2C controller labels, and board model/compatible strings against the target
-tree.
+Port the Ares root identity and board-specific blocks incrementally against
+the target `mt6893.dtsi`. First inventory all external labels and includes
+used by the pinned Ares DTSI, match them to definitions and APIs in the
+target tree, and split the result into independently reviewable groups:
+touch/display, power/regulators, I2C peripherals, storage/reserved memory,
+and camera. Add the Ares DTB Makefile entry only after the root DTS resolves
+all references and can be compiled.
 
-The existing WL2866D fragment's I2C4/I2C7 and GPIO139/140, GPIO124/125
-claims remain provisional until that source-provenance check is complete.
-Do not wire the fragment into Chopin or add guessed Ares board identifiers.
+The existing WL2866D fragment is an Ares-only adaptation. Keep it separate
+from the Chopin board file. Its I2C4/I2C7 pinmux and GPIO assignments must
+remain traceable to Ares evidence; do not infer any board wiring from Chopin.
 
 ## Validation status
 
@@ -42,6 +67,8 @@ Do not wire the fragment into Chopin or add guessed Ares board identifiers.
 - No Ares board-root DTS or Ares DTB Makefile entry is present at the paths
   checked above.
 - No kernel build or DT compilation was performed in this review.
+- No device boot or hardware validation is claimed.
 
-This is an integration blocker, not a claim that the existing regulator
-fragment or hardware wiring has been validated on the device.
+This is an integration blocker with an identified Ares source, not a claim
+that the target driver, full board DTS, or hardware wiring has been validated
+on the device.
