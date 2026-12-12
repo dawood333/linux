@@ -170,3 +170,46 @@ battery dependencies found no unresolved labels after comments were excluded. Th
 not a substitute for preprocessing, DTC compilation, kernel build, or device testing.
 The panel, Focaltech driver adaptation, charger drivers, and their kernel Kconfig/
 Makefile dependencies remain separate porting tasks. Do not treat the DTB as boot-tested.
+
+## Active-tree re-audit (2026-12-12)
+
+The branch has advanced since the earlier blocker text. A fresh comparison against
+`7.3.3-mt6893-xiaomi-chopin` reports the Ares branch **96 commits ahead, 0 behind**
+(the merge base is `f1c79a79ea9dc832e2221e80dff815d0c258e919`). The active root
+`arch/arm64/boot/dts/mediatek/ares.dts` now sets:
+
+- `model = "ARES"`
+- `compatible = "mediatek,MT6893"`
+
+and includes `mediatek/ares-mt6893.dtsi` at the end. The latter is the active Ares
+board overlay and already contains the two Ares WL2866D device nodes:
+`wl2866d1_pm` on `&i2c4` and `wl2866d2_pm` on `&i2c7`, each at address
+`0x28`, with four channel children and the eight reference init voltages.
+
+The separate `ares-wl2866d.dtsi` fragment is **not included** by the active root
+DTS. Do not blindly add it: doing so would instantiate a second pair of devices at
+the same bus addresses. The fragment is an alternative, cleaned-up board fragment,
+not an additional overlay to layer on top of the existing vendor-derived Ares
+overlay. A deliberate migration would first remove/replace the corresponding nodes
+in `ares-mt6893.dtsi`, then include the fragment, and only then run DTC.
+
+The active controller labels and GPIO IDs were independently re-read in both the
+active Ares DTS and target `mt6893.dtsi`: I2C4 uses GPIO139/140 and I2C7 uses
+GPIO124/125. The standalone fragment applies mux function 1 to those four pins.
+This is pinmux evidence, not electrical pull-up/drive validation.
+
+The current WL2866D driver exposes 201 DVDD selectors (600000–1800000 uV at
+6000-uV steps) and 249 AVDD selectors (1200000–4300000 uV at 12500-uV steps).
+Its channel names match the Ares reference's `regulator-name` values. The target
+`regulator_desc` header contains `of_match_full_name`, and the regulator core's
+direct `.set_voltage` path consumes the selector returned by that callback and
+uses `.list_voltage` to determine the selected voltage. The driver/header API
+review therefore found no source-level mismatch in these specific areas.
+
+**Still unverified:** no provisioned target build environment was available through
+the repository inspection session, and no kernel compilation, DT preprocessing,
+DTC run, I2C transaction, or device test was performed. In particular, the current
+Ares root DTS has not been shown to compile; its 8k-line vendor-derived content and
+the existing label-dependency inventory still require a real DTC pass. Do not
+describe the WL2866D devices as runtime-validated merely because their nodes are
+present in source.
