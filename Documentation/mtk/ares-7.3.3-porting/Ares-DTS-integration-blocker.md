@@ -213,3 +213,36 @@ Ares root DTS has not been shown to compile; its 8k-line vendor-derived content 
 the existing label-dependency inventory still require a real DTC pass. Do not
 describe the WL2866D devices as runtime-validated merely because their nodes are
 present in source.
+
+
+## Active root and binding-header audit (2026-12-13)
+
+A fresh branch-head check found the Ares branch still at
+`850234de3b561e966887047dd49bfdc67b2576b5`; no concurrent commit had advanced
+the branch during this audit. The Ares board root and DTB target do exist:
+`arch/arm64/boot/dts/mediatek/ares.dts` is listed as `ares.dtb` in the
+MediaTek DT Makefile, with `DTC_FLAGS_ares += -@`. Its root identity is
+`model = "ARES"` and `compatible = "mediatek,MT6893"`.
+
+A significant source-level review item remains: the first 30 lines of
+`ares.dts` carry an inherited comment saying “MT6885 SoC device tree source”
+and include MT6885-named binding headers (larb-port, gce, pinfunc, clock, and
+MSDC). The retained `mt6893-ares-reference.dts` has the same header set, so
+these names alone do not prove the bindings are wrong or justify renaming them.
+They do mean the board root must be checked against the actual MT6893 pinfunc,
+clock, GCE, LARB and MSDC definitions before claiming the Ares root is a clean
+MT6893 port. Do not bulk-replace MT6885 header names based only on the comment.
+
+The active `ares-mt6893.dtsi` contains board-level Focaltech SPI6 wiring and
+WL2866D nodes, while the SoC `mt6893.dtsi` provides the controller labels.
+The standalone WL2866D fragment remains an alternative and must not be layered
+on top of those existing devices. No source code or DTS was changed in this run:
+without a provisioned checkout/build toolchain and a binding-by-binding audit,
+a speculative header substitution or regulator-node rewrite would be unsafe.
+
+Validation performed in this run was remote source inspection only: branch ref,
+recent commit history, the Ares root identity, DT Makefile target, regulator
+source, Ares board overlay, SoC DTS, and the porting notes were read. No compiler,
+preprocessor, DTC, kernel build, or hardware test was run. The earlier statements
+in this document that no Ares root DTS or DTB Makefile entry exists are obsolete;
+the active-tree updates above supersede them.
