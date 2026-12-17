@@ -67,7 +67,7 @@ https://www.omnivision-group.com/files/product/files/WL2866D-V1.6.pdf
 
 The active Ares DTSI uses 16-bit `offset` properties, which the driver
 explicitly reads with `of_property_read_u16()` after the normal 32-bit
-read. The six distinct initial voltage settings currently present are all
+read. The initial voltage settings currently present are all
 on the driver's selector grid:
 
 - DVDD: 1.05 V, 1.26 V, and 1.20 V (6 mV steps from 0.60 V).
