@@ -21,17 +21,27 @@ The active Ares DTS include chain contains the two clients in
   the panel node. Do not add a second WL2866D fragment to the root DTS.
 
 The target SoC DTS defines labels `i2c4` and `i2c7` as MediaTek I2C
-controllers. Their controller IDs are 4 and 7. The controller descriptions
-also carry GPIO IDs:
-- I2C4: SCL GPIO ID 0x8b (139), SDA GPIO ID 0x8c (140).
-- I2C7: SCL GPIO ID 0x7c (124), SDA GPIO ID 0x7d (125).
+controllers. Their controller IDs are 4 and 7. The controller descriptions carry the vendor driver's GPIO and pad setup
+fields, not generic pinctrl states. The exact Ares values in `ares.dts` are:
 
-The Ares WL2866D child nodes do not themselves declare pinctrl states.
-The inspected controller definitions likewise do not expose
-`pinctrl-names` / `pinctrl-0` properties. Therefore, a new pinctrl state
-must not be invented from GPIO numbers alone: confirm the active MT6893
-pinctrl driver's expected mux configuration and the board's electrical
-configuration before adding one.
+| Field | I2C4 | I2C7 |
+|---|---:|---:|
+| `scl-gpio-id` | 139 | 124 |
+| `sda-gpio-id` | 140 | 125 |
+| `gpio_start` | `0x11D10000` | `0x11D10000` |
+| `mem_len` | `0x200` | `0x200` |
+| `eh_cfg` | `0x40` | `0x40` |
+| `pu_cfg` | `0xB0` | `0xB0` |
+| `rsel_cfg` | `0xE0` | `0xE0` |
+| `aed` | `0x1a` | `0x1a` |
+
+I2C4 additionally has `ch_offset_default = <0x100>` and
+`ch_offset_ccu = <0x200>`; I2C7 does not. Neither controller currently
+has `pinctrl-names` / `pinctrl-0`. These vendor-specific controller fields
+are real Ares configuration and must be preserved. Do not graft a generic
+pinctrl state onto them or infer pad electrical settings from GPIO numbers.
+The meanings of `eh_cfg`, `pu_cfg`, and `rsel_cfg` must be checked against
+the exact MT6893 I2C driver before changing them.
 
 ## Driver/Kconfig review
 
@@ -53,12 +63,27 @@ Datasheet reference: Will Semiconductor, WL2866D Rev 1.6,
 register descriptions (especially 0x02, 0x03..0x06 and 0x0e):
 https://www.omnivision-group.com/files/product/files/WL2866D-V1.6.pdf
 
+## Additional regulator-constraint cross-check
+
+The active Ares DTSI uses 16-bit `offset` properties, which the driver
+explicitly reads with `of_property_read_u16()` after the normal 32-bit
+read. The six distinct initial voltage settings currently present are all
+on the driver's selector grid:
+
+- DVDD: 1.05 V, 1.26 V, and 1.20 V (6 mV steps from 0.60 V).
+- AVDD: 2.80 V and 2.70 V (12.5 mV steps from 1.20 V).
+
+The child `regulator-min-microvolt` / `regulator-max-microvolt` intervals
+cover the full supported range for each channel. The custom `init-voltage`
+property is checked against both the selector grid and those intervals
+before it is programmed.
+
 ## Remaining validation gates
 
 1. Build `wl2866d.o` against this exact branch to verify API compatibility.
 2. Compile the Ares DTB and check the regulator nodes/phandles.
-3. Establish the active I2C4/I2C7 pinmux and pull configuration from the
-   MT6893 pinctrl definitions and Ares board evidence before changing DTS.
+3. Trace `eh_cfg`, `pu_cfg`, and `rsel_cfg` through the exact MT6893 I2C
+   driver and pad implementation; change them only with board evidence.
 4. Verify regulator consumers, startup order, and the safety of enabling
    discharge on all four channels on each chip.
 
