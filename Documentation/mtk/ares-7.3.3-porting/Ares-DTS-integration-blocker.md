@@ -1,3 +1,44 @@
+# Current-state correction — 2026-12-18
+
+This correction supersedes the stale “Verified target-tree state” and first-pass
+blocker statements below. The branch was re-fetched at
+`4b49fec1d7cb0d4b38697073e976e8bccb97a52b` before this edit.
+
+## Current verified tree
+
+- `arch/arm64/boot/dts/mediatek/ares.dts` exists and has
+  `model = "ARES"` and `compatible = "mediatek,MT6893"`.
+- Its final include is `mediatek/ares-mt6893.dtsi`.
+- `arch/arm64/boot/dts/mediatek/ares-mt6893.dtsi` exists on this branch;
+  it is not a 404.
+- The Ares DTS Makefile contains `ares.dtb` and
+  `DTC_FLAGS_ares += -@`.
+- The active Ares board include contains the two WL2866D clients:
+  WL2866D1 at `&i2c4`, address `0x28`, and WL2866D2 at `&i2c7`,
+  address `0x28`. Each client describes offsets 0..3.
+- In the Ares root DTS, the I2C4 controller is configured with SCL/SDA
+  GPIO139/140; I2C7 uses GPIO124/125. These are vendor controller fields
+  (`scl-gpio-id`, `sda-gpio-id`, `gpio_start`, `eh_cfg`,
+  `pu_cfg`, `rsel_cfg`, etc.), not generic pinctrl states.
+- The target `include/linux/i2c.h` defines the one-argument
+  `i2c_driver.probe(struct i2c_client *)` callback used by
+  `wl2866d.c`. The regulator header contains `of_match_full_name`.
+  This is API source inspection, not a compiler result.
+
+## Validation still outstanding
+
+No kernel or DTB build was run in this audit. Do not infer successful
+compilation from the Makefile entry. The WL2866D discharge policy and
+electrical board constraints still need Ares evidence; do not alter them
+based on Chopin. The Ares touchscreen/panel nodes and their dependencies
+must be reviewed separately before any enablement or wiring changes.
+
+The historical notes below are retained for provenance only; any statement
+that the Ares DTSI is absent or that the Makefile lacks `ares.dtb` is
+superseded by this correction.
+
+---
+
 # Ares MT6893 board-DTS integration blocker
 
 Target: `7.3.3-mt6893-xiaomi-ares`
