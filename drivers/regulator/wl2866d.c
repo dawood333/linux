@@ -48,6 +48,24 @@ static const struct regmap_config wl2866d_regmap_config = {
 	.max_register = 0x0f,
 };
 
+/*
+ * This 4.19-based tree predates wl2866d_err_probe(). Keep the same return
+ * semantics while retaining an error message at the failing device.
+ */
+static int wl2866d_err_probe(struct device *dev, int err, const char *fmt, ...)
+{
+	struct va_format vaf;
+	va_list args;
+
+	va_start(args, fmt);
+	vaf.fmt = fmt;
+	vaf.va = &args;
+	dev_err(dev, "%pV", &vaf);
+	va_end(args);
+
+	return err;
+}
+
 static int wl2866d_is_enabled(struct regulator_dev *rdev)
 {
 	struct wl2866d_ldo *ldo = rdev_get_drvdata(rdev);
@@ -289,7 +307,7 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	if (has_init_voltage) {
 		ret = of_property_read_u32(node, "init-voltage", &ldo->init_uv);
 		if (ret)
-			return dev_err_probe(chip->dev, ret,
+			return wl2866d_err_probe(chip->dev, ret,
 					    "invalid init-voltage for %s\n", name);
 	}
 	/* Validate the initial setting against DT regulator constraints. */
@@ -298,21 +316,21 @@ static int wl2866d_add_ldo(struct wl2866d_chip *chip, struct device_node *node)
 	if (has_min) {
 		ret = of_property_read_u32(node, "regulator-min-microvolt", &min_uv);
 		if (ret)
-			return dev_err_probe(chip->dev, ret,
+			return wl2866d_err_probe(chip->dev, ret,
 					    "invalid minimum voltage for %s\n", name);
 	}
 	if (has_max) {
 		ret = of_property_read_u32(node, "regulator-max-microvolt", &max_uv);
 		if (ret)
-			return dev_err_probe(chip->dev, ret,
+			return wl2866d_err_probe(chip->dev, ret,
 					    "invalid maximum voltage for %s\n", name);
 	}
 	if (has_min && has_max && min_uv > max_uv)
-		return dev_err_probe(chip->dev, -EINVAL,
+		return wl2866d_err_probe(chip->dev, -EINVAL,
 				    "inverted voltage constraints for %s\n", name);
 	if (has_init_voltage && ((has_min && ldo->init_uv < min_uv) ||
 				 (has_max && ldo->init_uv > max_uv)))
-		return dev_err_probe(chip->dev, -EINVAL,
+		return wl2866d_err_probe(chip->dev, -EINVAL,
 				    "initial voltage violates DT constraints for %s\n", name);
 
 	/* Leave the programmed rail untouched unless DT explicitly requests it. */
@@ -385,7 +403,7 @@ static int wl2866d_probe(struct i2c_client *client)
 
 	ret = regmap_read(chip->map, 0x00, &pid);
 	if (ret)
-		return dev_err_probe(chip->dev, ret, "chip revision read failed\n");
+		return wl2866d_err_probe(chip->dev, ret, "chip revision read failed\n");
 	dev_info(chip->dev, "chip revision register 0x00 read: 0x%02x\n", pid);
 	/*
 	 * Preflight every channel before changing discharge or VSET registers.
@@ -404,26 +422,26 @@ static int wl2866d_probe(struct i2c_client *client)
 							   &offset16);
 				if (ret) {
 					of_node_put(node);
-					return dev_err_probe(chip->dev, ret,
+					return wl2866d_err_probe(chip->dev, ret,
 							     "invalid regulator offset\n");
 				}
 				offset = offset16;
 			}
 			if (offset > 3 || (seen & BIT(offset))) {
 				of_node_put(node);
-				return dev_err_probe(chip->dev, -EINVAL,
+				return wl2866d_err_probe(chip->dev, -EINVAL,
 						     "duplicate or invalid regulator channel\n");
 			}
 			ret = wl2866d_validate_child(node);
 			if (ret) {
 				of_node_put(node);
-				return dev_err_probe(chip->dev, ret,
+				return wl2866d_err_probe(chip->dev, ret,
 						     "invalid regulator child description\n");
 			}
 			seen |= BIT(offset);
 		}
 		if (seen != GENMASK(3, 0))
-			return dev_err_probe(chip->dev, -EINVAL,
+			return wl2866d_err_probe(chip->dev, -EINVAL,
 					     "DT must describe all four regulator channels\n");
 	}
 
@@ -438,7 +456,7 @@ static int wl2866d_probe(struct i2c_client *client)
 
 		ret = regmap_read(chip->map, reg, &saved[i]);
 		if (ret)
-			return dev_err_probe(chip->dev, ret,
+			return wl2866d_err_probe(chip->dev, ret,
 					     "failed to snapshot probe register %d\n", i);
 	}
 
@@ -448,7 +466,7 @@ static int wl2866d_probe(struct i2c_client *client)
 			  WL2866D_DISCHARGE_ENABLE_MASK);
 	if (ret) {
 		wl2866d_restore_probe_state(chip, saved);
-		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
+		return wl2866d_err_probe(chip->dev, ret, "discharge setup failed\n");
 	}
 
 	for_each_available_child_of_node(client->dev.of_node, node) {
@@ -456,7 +474,7 @@ static int wl2866d_probe(struct i2c_client *client)
 		if (ret) {
 			of_node_put(node);
 			wl2866d_restore_probe_state(chip, saved);
-			return dev_err_probe(chip->dev, ret,
+			return wl2866d_err_probe(chip->dev, ret,
 					     "regulator child registration failed; probe state restored\n");
 		}
 	}
