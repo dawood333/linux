@@ -49,7 +49,7 @@ static const struct regmap_config wl2866d_regmap_config = {
 };
 
 /*
- * This 4.19-based tree predates wl2866d_err_probe(). Keep the same return
+ * This 4.19-based tree predates dev_err_probe(). Keep the same return
  * semantics while retaining an error message at the failing device.
  */
 static int wl2866d_err_probe(struct device *dev, int err, const char *fmt, ...)
