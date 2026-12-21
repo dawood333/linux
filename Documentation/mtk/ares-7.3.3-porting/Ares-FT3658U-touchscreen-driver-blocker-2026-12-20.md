@@ -1,45 +1,51 @@
-# Ares FT3658U touchscreen driver gate
+# Ares FT3658U touchscreen port — source found, API adaptation required
 
-Target: Xiaomi Ares, MediaTek MT6893
-Branch audited: `7.3.3-mt6893-xiaomi-ares`
-Audited branch head: `85ef08235e7adc01e9c6822836adc8bcf2eeed36`
-Date: 2026-12-20
+Target: Xiaomi Ares (MT6893)
+Target branch: `7.3.3-mt6893-xiaomi-ares`
+Target HEAD audited: `b478bc234b54b31aa0dab8b21228d84e2d14ed48`
+Reference source: `seriaTvT/kernel_mt6893`
+Reference revision: `bad4c12c509245c807837f9b1b909edc31d9c7af`
 
-## Finding
+## Ares board description already present
 
-The Ares-specific DTS already describes a FocalTech SPI touchscreen under `&spi6` in `arch/arm64/boot/dts/mediatek/ares-mt6893.dtsi`:
+`arch/arm64/boot/dts/mediatek/ares-mt6893.dtsi` describes the Ares controller on SPI6:
 
-- node compatible: `focaltech,fts`
-- SPI bus: `spi6`, chip-select 0, 6 MHz
-- reset GPIO: 20
-- interrupt GPIO: 21, falling edge
-- supplies: `mt_pmic_vmch_ldo_reg` and `touch_avdd_i2c_vreg`
-- active/suspend/release/SPI pinctrl states and Ares touch-coordinate/tuning properties are present.
+- `compatible = "focaltech,fts"`, chip select 0, 6 MHz;
+- reset GPIO 20 and interrupt GPIO 21, falling-edge interrupt;
+- pinctrl states `pmx_ts_active`, `pmx_ts_suspend`, `pmx_ts_release`, and `ft3658u_spi_mode`;
+- supplies `vdd-supply` and `vcc_i2c-supply`;
+- FocalTech properties for reset/IRQ GPIO, 10 contacts, display coordinates and tuning arrays.
 
-This is Ares board data and must be retained as Ares-specific evidence. No Chopin panel or touch wiring was used.
+These are Ares board values. Keep them unchanged unless verified against Ares hardware.
 
-## Driver-side blocker
+## Exact controller driver source found
 
-The target tree has no FocalTech FT3658U SPI driver source or matching registration:
+The selected MT6893 reference repository contains the matching FocalTech SPI driver under:
 
-- `drivers/input/touchscreen/Makefile` builds `novatek-nvt-ts.o` and the `NVT36672c/` subtree, but neither is a FocalTech FT3658U implementation.
-- `drivers/input/touchscreen/NVT36672c/` is a Novatek NT36xxx driver and is not a substitute for FT3658U.
-- `edt-ft5x06.c` has FocalTech-compatible entries for other controller families (FT3518, FT5426, FT5452, FT6236, FT8201 and FT8716/FT8719), but it is an I2C driver and does not bind to the Ares SPI node's `focaltech,fts` compatible.
+`drivers/input/touchscreen/focaltech_spi/`
 
-Therefore the existing DTS node cannot be considered operational merely because its wiring is described. A compatible driver must be ported from an Ares/FT3658U source with its SPI protocol, reset/IRQ sequencing, regulator handling, firmware path and input-coordinate properties reviewed against this kernel's APIs.
+Its source includes `focaltech_core.c`, `focaltech_spi.c`, the FT3658U firmware-upgrade implementation, and FT3658U factory-test code. Its Kconfig symbol is `CONFIG_TOUCHSCREEN_FOCALTECH`; the Makefile builds `focaltech_touch.o`. The source declares the SPI match string `focaltech,fts` and identifies the controller as FT3658U.
 
-## Safe next step
+This is the correct protocol-family source to port; the Novatek NT36xxx driver is not a substitute.
 
-Obtain the exact Ares vendor FT3658U driver source (and any firmware required by that driver), then:
+## Concrete target-kernel incompatibilities
 
-1. identify its actual SPI transfer protocol and compatible string;
-2. adapt probe/remove and PM APIs to this 4.19-based target tree;
-3. map the already-present Ares GPIO, regulator, pinctrl and touch properties without changing their values;
-4. add a dedicated Kconfig/Makefile entry and a binding description;
-5. compile the driver and Ares DTB before hardware testing.
+The reference driver cannot be copied into the current branch unchanged:
 
-Do not repurpose the Novatek driver or copy Chopin's Novatek NT36672C firmware/configuration.
+1. The reference `focaltech_core.c` includes `<linux/earlysuspend.h>` and `<drm/mi_disp_notifier.h>`. Neither header exists in the target branch.
+2. It includes `../xiaomi/xiaomi_touch.h`, which exists in the target tree, but the Xiaomi touch-feature provider implementation and its Kconfig/Makefile integration are absent. The driver calls `xiaomitouch_register_modedata()` and `xiaomi_touch_set_suspend_state()`.
+3. The reference `fts_ts_remove()` returns `int`. The target `struct spi_driver` declares `void (*remove)(struct spi_device *)`; this is a direct function-pointer type mismatch and must be adapted.
+4. The target touchscreen Kconfig and Makefile do not source or build `focaltech_spi/`. The target tree currently builds Novatek and other unrelated touchscreen drivers, but no FocalTech FT3658U SPI implementation.
 
-## Validation limits
+## Port plan
 
-This was a source-tree/API inventory only. No kernel build, DTB compilation, SPI transaction, interrupt test or physical-device test was performed. The Ares touchscreen is not yet proven functional.
+- Preserve the FT3658U SPI transfer and report protocol from the MT6893 reference.
+- Port probe/remove and power sequencing to the target kernel APIs.
+- Replace early-suspend/display-notifier integration with the target kernel's supported PM/display notification path, or omit those optional hooks without weakening basic suspend/resume.
+- Keep Xiaomi touch-feature registration optional; do not make the core input device depend on a missing provider.
+- Add a dedicated Kconfig entry and Makefile integration only after the source has been adapted.
+- Compile the driver and Ares DTB before claiming functionality; then verify SPI ID, IRQ, reset, regulators, multitouch and suspend/resume on the Ares device.
+
+## Validation status
+
+Source and API inspection only. No compiler run, DTB build, SPI transaction, firmware update or physical-device test has been performed. The FT3658U source blocker is narrowed to a known, matching driver and a finite API/dependency adaptation list; the driver is not yet integrated or proven operational.
