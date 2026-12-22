@@ -39,7 +39,7 @@ struct wl2866d_ldo {
 	struct regulator_desc desc;
 	unsigned int offset;
 	bool dvdd;
-	int init_uv;
+	u32 init_uv;
 };
 
 static const struct regmap_config wl2866d_regmap_config = {
