@@ -443,14 +443,12 @@ static int wl2866d_probe(struct i2c_client *client)
 					     "failed to snapshot probe register %d\n", i);
 	}
 
-	/* Apply hardware configuration only after the complete DT preflight. */
-	ret = regmap_update_bits(chip->map, WL2866D_DISCHARGE_REG,
-			  WL2866D_DISCHARGE_ENABLE_MASK,
-			  WL2866D_DISCHARGE_ENABLE_MASK);
-	if (ret) {
-		wl2866d_restore_probe_state(chip, saved);
-		return dev_err_probe(chip->dev, ret, "discharge setup failed\n");
-	}
+	/*
+	 * Do not force output discharge on all four rails at probe. Register
+	 * 0x02 requires bit 7 plus per-channel bits 0..3; enabling 0x8f here
+	 * would discharge every output on every probe, regardless of board
+	 * sequencing requirements. Leave the board's existing setting intact.
+	 */
 
 	for_each_available_child_of_node(client->dev.of_node, node) {
 		ret = wl2866d_add_ldo(chip, node);
