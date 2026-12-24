@@ -12,7 +12,7 @@
 #define WL2866D_ENABLE_REG 0x0e
 #define WL2866D_VSET_BASE 0x03
 #define WL2866D_DISCHARGE_REG 0x02
-#define WL2866D_DISCHARGE_ENABLE_MASK 0x8f
+#define WL2866D_DISCHARGE_GLOBAL_ENABLE BIT(7)
 #define WL2866D_DVDD_BASE_UV 600000
 #define WL2866D_DVDD_STEP_UV 6000
 #define WL2866D_DVDD_MAX_UV 1800000
@@ -138,11 +138,31 @@ static int wl2866d_set_voltage(struct regulator_dev *rdev, int min_uv, int max_u
 	return ret;
 }
 
+/*
+ * Register 0x02 uses bit 7 as the global discharge-function gate and
+ * bits 0..3 as per-channel enables. Keep the gate set when disabling a
+ * channel: this avoids a read/modify/write race between independent rails.
+ */
+static int wl2866d_set_active_discharge(struct regulator_dev *rdev,
+					bool enable)
+{
+	struct wl2866d_ldo *ldo = rdev_get_drvdata(rdev);
+	unsigned int mask = BIT(ldo->offset);
+	unsigned int val = enable ? mask | WL2866D_DISCHARGE_GLOBAL_ENABLE : 0;
+
+	if (enable)
+		mask |= WL2866D_DISCHARGE_GLOBAL_ENABLE;
+
+	return regmap_update_bits(ldo->chip->map, WL2866D_DISCHARGE_REG,
+				  mask, val);
+}
+
 static const struct regulator_ops wl2866d_ops = {
 	.list_voltage = wl2866d_list_voltage,
 	.enable = wl2866d_enable, .disable = wl2866d_disable,
 	.is_enabled = wl2866d_is_enabled, .get_voltage = wl2866d_get_voltage,
 	.set_voltage = wl2866d_set_voltage,
+	.set_active_discharge = wl2866d_set_active_discharge,
 };
 
 static int wl2866d_program_init_voltage(struct wl2866d_ldo *ldo)
